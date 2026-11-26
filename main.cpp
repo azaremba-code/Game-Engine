@@ -1,0 +1,109 @@
+#include <windows.h>
+#include <cstdint>
+#include <vector>
+#include <iostream>
+
+#include "Window.hpp"
+#include "FileReader.hpp"
+#include "BMPImage.hpp"
+#include "Pixel.hpp"
+
+static constexpr inline int width  = 600;
+static constexpr inline int height = 800;
+
+// 32-bit pixel buffer (BGRA on little-endian Windows)
+std::vector<std::uint32_t> pixels(width * height);
+
+void computePixels(std::vector<std::uint32_t>& out_pixels, int x_offset, int y_offset) {
+    x_offset = (x_offset % width + width) % width;
+    y_offset = (y_offset % height + height) % height;
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            int r = ((x + x_offset) % width) * 255 / width;
+            int g = ((y + y_offset) % height) * 255 / height;
+            int b = 128;
+
+            pixels[y * width + x] =
+                (r << 16) | (g << 8) | b;
+        }
+    }
+}
+
+int main() {
+    // std::filesystem::path path {"/home/adria/projects/windows-testing/images/4x4px-red-top-left-white-border-black-else.bmp"};
+    // std::filesystem::path path {"/home/adria/projects/windows-testing/images/64x64px-many-colors.bmp"};
+    // std::filesystem::path path {"/home/adria/projects/windows-testing/images/512x512px-random-drawing.bmp"};
+    std::filesystem::path path {"/home/adria/projects/windows-testing/images/popo.bmp"};
+    Window window {pixels, width, height};
+    auto maybe_bytes {getFileBytes(path)};
+    if (maybe_bytes.has_value()) {
+        std::vector<std::byte> bytes {maybe_bytes.value()};
+        std::cout << "size: " << bytes.size() << "\n";
+        // for (std::byte byte : bytes) {
+        //     std::cout << static_cast<int>(byte) << "\t" << (std::isalnum(static_cast<char>(byte)) ? static_cast<char>(byte) : '.') <<  "\n";
+        // }
+
+        BMPImage image {bytes};
+        // std::vector image_pixels {image.getPixelVector()};
+        // for (const auto& pixel : image_pixels) {
+        //     std::cout << pixel << "\n";
+        // }
+        // std::cout << "___________________________________\n";
+        // std::mdspan image_pixel_grid {image.getPixels()};
+        // for (int i {0}; i < image_pixel_grid.extent(0); i++) {
+        //     for (int j {0}; j < image_pixel_grid.extent(1); j++) {
+        //         std::cout << image_pixel_grid[i, j] << "\n";
+        //     }
+        // }
+        // std::cout << "___________________________________\n";
+        std::cout << image;
+        std::mdspan<std::uint32_t, std::dextents<std::size_t, 2>> pixel_grid (pixels.data(), height, width);
+        util::flipPixelsVertically<std::uint32_t, std::size_t>(pixel_grid);
+        image.copyPixelsIntoBuffer(pixel_grid);
+    } else {
+        std::cout << "did not open\n";
+    }
+
+    
+
+    int x_offset {0};
+    int y_offset {0};
+    // computePixels(pixels, x_offset, y_offset);
+    
+
+    // Message loop
+    MSG msg = {};
+    while (GetMessage(&msg, nullptr, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessage(&msg);
+
+        int move_amount {5};
+        int key_currently_down {0x8000};
+
+        if (GetAsyncKeyState(VK_SPACE) & key_currently_down) {
+            move_amount /= 2;
+        } else {
+            move_amount *= 2;
+        }
+
+        if (GetAsyncKeyState(VK_LEFT) & key_currently_down) {
+            x_offset += move_amount;
+        }
+
+        if (GetAsyncKeyState(VK_RIGHT) & key_currently_down) {
+            x_offset -= move_amount;
+        }
+
+        if (GetAsyncKeyState(VK_UP) & key_currently_down) {
+            y_offset += move_amount;
+        }
+
+        if (GetAsyncKeyState(VK_DOWN) & key_currently_down) {
+            y_offset -= move_amount;
+        }
+
+        
+        // computePixels(pixels, x_offset, y_offset);
+        window.setPixels(pixels);
+    }
+}
