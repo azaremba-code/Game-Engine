@@ -65,6 +65,7 @@ public:
 
     static constexpr inline std::size_t first_pixel_byte_offset {FileHeader::file_header_byte_count + InfoHeader::info_header_byte_count};
     static constexpr inline std::size_t bytes_per_pixel {3uz};
+    static constexpr inline std::size_t multiple_to_pad_pixel_to {4uz};
 
     BMPImage() = default;
 
@@ -74,11 +75,11 @@ public:
 
     
 
-    [[nodiscard]] int pixelsWidth() const {
+    [[nodiscard]] std::int32_t pixelsWidth() const {
         return info_header_.pixels_width;
     }
 
-    [[nodiscard]] int pixelsHeight() const {
+    [[nodiscard]] std::int32_t pixelsHeight() const {
         return info_header_.pixels_height;
     }
 
@@ -87,19 +88,24 @@ public:
     }
 
     [[nodiscard]] std::mdspan<const RGBPixel, std::dextents<std::size_t, 2>> getPixels() const {
-        assert(pixelsWidth() * pixelsHeight() == pixels_.size());
-        return std::mdspan<const RGBPixel, std::dextents<std::size_t, 2>> (pixels_.data(), pixelsWidth(), pixelsHeight());
+        std::cout << pixelsWidth() << " " << pixelsHeight() << " " << pixels_.size() << "\n";
+        assert(static_cast<std::size_t>(pixelsWidth()) * static_cast<std::size_t>(pixelsHeight()) == pixels_.size());
+        return std::mdspan<const RGBPixel, std::dextents<std::size_t, 2>> {pixels_.data(), pixelsWidth(), pixelsHeight()};
     }
 
-    [[nodiscard]] std::mdspan<RGBPixel, std::dextents<std::size_t, 2>> getPixels() {
-        assert(pixelsWidth() * pixelsHeight() == pixels_.size());
-        return std::mdspan<RGBPixel, std::dextents<std::size_t, 2>> (pixels_.data(), pixelsWidth(), pixelsHeight());
+    [[nodiscard]] std::mdspan</*non-const*/ RGBPixel, std::dextents<std::size_t, 2>> getPixels() {
+        return std::mdspan<RGBPixel, std::dextents<std::size_t, 2>> {pixels_.data(), pixelsWidth(), pixelsHeight()};
+        // return std::mdspan<RGBPixel, std::dextents<std::size_t, 2>> {
+        //     const_cast<RGBPixel*>(std::as_const(this)->getPixels().data()), 
+        //     pixelsWidth(), 
+        //     pixelsHeight()
+        // };
     }
 
     BMPImage(const std::vector<std::byte>& bmp_bytes) :
         file_header_ {parseFileHeader(bmp_bytes).value()},
         info_header_ {parseInfoHeader(bmp_bytes).value()},
-        pixels_ {readPixels(bmp_bytes)}
+        pixels_ {readPixels(bmp_bytes, info_header_.pixels_width, info_header_.pixels_height)}
     {
         util::flipPixelsVertically<RGBPixel, std::size_t>(getPixels());
     }
@@ -107,7 +113,7 @@ public:
     void copyPixelsIntoBuffer(std::mdspan</*non-const*/ std::uint32_t, std::dextents<std::size_t, 2>> out_pixel_buffer) const {
         const std::mdspan pixels {getPixels()};
         for (std::size_t i {0}; i < pixels.extent(0); i++) {
-            for (std::size_t j {0}; j < pixels.extent(0); j++) {
+            for (std::size_t j {0}; j < pixels.extent(1); j++) {
                 std::uint32_t red {pixels[i, j].red};
                 std::uint32_t green {pixels[i, j].green};
                 std::uint32_t blue {pixels[i, j].blue};
@@ -263,18 +269,38 @@ private:
         };
     }
 
-    [[nodiscard]] static std::vector<RGBPixel> readPixels(std::span<const std::byte> bmp_bytes) {
-        const std::size_t total_pixel_byte_count {bmp_bytes.size() - BMPImage::first_pixel_byte_offset};
-        assert(total_pixel_byte_count % BMPImage::bytes_per_pixel == 0);
-        const std::size_t total_pixel_count {total_pixel_byte_count / BMPImage::bytes_per_pixel};
+    template <typename T>
+    static T amountToNextMultiple(T value, T multiple_to_round_to) {
+        assert(multiple_to_round_to >= 1);
+        T result = (multiple_to_round_to - 1) - (value + multiple_to_round_to - 1) % multiple_to_round_to;
+        std::cout << value << " " << result << " " << multiple_to_round_to << "\n";
+        assert(0 <= static_cast<std::make_signed_t<T>>(result) && result < multiple_to_round_to);
+        assert((value + result) % multiple_to_round_to == 0);
+        return result;
+    }
 
+    [[nodiscard]] static std::vector<RGBPixel> readPixels(std::span<const std::byte> bmp_bytes, std::int32_t pixels_width, std::int32_t pixels_height) {
+        assert(pixels_width > 0);
+        assert(pixels_height > 0);
+        const std::size_t total_pixel_count {static_cast<std::size_t>(pixels_width) * static_cast<std::size_t>(pixels_height)};
         std::vector<RGBPixel> result_pixels {};
         result_pixels.reserve(total_pixel_count);
-        for (std::size_t current_pixel_number {0uz}; current_pixel_number < total_pixel_count; current_pixel_number++) {
-            const std::size_t current_pixel_byte_offset {BMPImage::first_pixel_byte_offset + BMPImage::bytes_per_pixel * current_pixel_number};
-            assert(current_pixel_byte_offset < bmp_bytes.size());
-            result_pixels.push_back(readPixel(bmp_bytes, current_pixel_byte_offset));
+        std::size_t current_byte_offset {BMPImage::first_pixel_byte_offset};
+        for (int pixel_row {0}; pixel_row < pixels_height; pixel_row++) {
+            for (int pixel_col {0}; pixel_col < pixels_width; pixel_col++) {
+                result_pixels.push_back(readPixel(bmp_bytes, current_byte_offset));
+                current_byte_offset += BMPImage::bytes_per_pixel;
+            }
+            const std::size_t non_pad_pixel_bytes_per_row {pixels_width * BMPImage::bytes_per_pixel};
+            const std::size_t pad_pixel_bytes_per_row {amountToNextMultiple(non_pad_pixel_bytes_per_row, 
+                    BMPImage::multiple_to_pad_pixel_to)};
+            // assert(0 <= static_cast<std::ptrdiff_t>(pad_pixel_bytes_per_row) && 
+            //         pad_pixel_bytes_per_row < BMPImage::multiple_to_pad_pixel_to);
+            // assert((pad_pixel_bytes_per_row + non_pad_pixel_bytes_per_row) % BMPImage::multiple_to_pad_pixel_to == 0);
+            current_byte_offset += pad_pixel_bytes_per_row;
         }
+        assert(current_byte_offset == bmp_bytes.size());
+        assert(result_pixels.size() == total_pixel_count);
 
         return result_pixels;
     }

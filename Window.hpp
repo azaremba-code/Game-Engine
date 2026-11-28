@@ -33,7 +33,18 @@ private:
     HWND window_handle_ {};
 
     static WNDCLASS getRegisteredWindowClass() {
-        WNDCLASS window_class {.lpfnWndProc {WindowProc}, .hInstance {GetModuleHandle(nullptr)}, .lpszClassName {L"MyWindowClass"}};
+        WNDCLASS window_class {
+            .style {},
+            .lpfnWndProc {WindowProc},
+            .cbClsExtra {},
+            .cbWndExtra {},
+            .hInstance {GetModuleHandle(nullptr)},
+            .hIcon {},
+            .hCursor {},
+            .hbrBackground {},
+            .lpszMenuName {},
+            .lpszClassName {L"MyWindowClass"}
+        };
         RegisterClass(&window_class);
         return window_class;
     }

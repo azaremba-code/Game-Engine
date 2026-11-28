@@ -8,8 +8,8 @@
 #include "BMPImage.hpp"
 #include "Pixel.hpp"
 
-static constexpr inline int width  = 600;
-static constexpr inline int height = 800;
+static constexpr inline int width  = 1500;
+static constexpr inline int height = 1500;
 
 // 32-bit pixel buffer (BGRA on little-endian Windows)
 std::vector<std::uint32_t> pixels(width * height);
@@ -23,17 +23,18 @@ void computePixels(std::vector<std::uint32_t>& out_pixels, int x_offset, int y_o
             int g = ((y + y_offset) % height) * 255 / height;
             int b = 128;
 
-            pixels[y * width + x] =
+            out_pixels[y * width + x] =
                 (r << 16) | (g << 8) | b;
         }
     }
 }
 
 int main() {
-    // std::filesystem::path path {"/home/adria/projects/windows-testing/images/4x4px-red-top-left-white-border-black-else.bmp"};
-    // std::filesystem::path path {"/home/adria/projects/windows-testing/images/64x64px-many-colors.bmp"};
-    // std::filesystem::path path {"/home/adria/projects/windows-testing/images/512x512px-random-drawing.bmp"};
-    std::filesystem::path path {"/home/adria/projects/windows-testing/images/popo.bmp"};
+    // std::filesystem::path path {"/home/adria/projects/Game-Engine/images/4x4px-red-top-left-white-border-black-else.bmp"};
+    // std::filesystem::path path {"/home/adria/projects/Game-Engine/images/64x64px-many-colors.bmp"};
+    // std::filesystem::path path {"/home/adria/projects/Game-Engine/images/512x512px-random-drawing.bmp"};
+    std::filesystem::path path {"/home/adria/projects/Game-Engine/images/popo.bmp"};
+    // std::filesystem::path path {"/home/adria/projects/Game-Engine/images/1x1pxF0FF0F.bmp"};
     Window window {pixels, width, height};
     auto maybe_bytes {getFileBytes(path)};
     if (maybe_bytes.has_value()) {
@@ -66,8 +67,8 @@ int main() {
 
     
 
-    int x_offset {0};
-    int y_offset {0};
+    [[maybe_unused]] int x_offset {0};
+    [[maybe_unused]] int y_offset {0};
     // computePixels(pixels, x_offset, y_offset);
     
 
