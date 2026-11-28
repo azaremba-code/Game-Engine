@@ -118,7 +118,7 @@ public:
                 std::uint32_t green {pixels[i, j].green};
                 std::uint32_t blue {pixels[i, j].blue};
                 std::uint32_t pixel {(red << 16) | (green << 8) | blue};
-                out_pixel_buffer[i, j] = pixel;
+                out_pixel_buffer[j, i] = pixel;
             }
         }
     }

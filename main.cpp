@@ -33,8 +33,10 @@ int main() {
     // std::filesystem::path path {"/home/adria/projects/Game-Engine/images/4x4px-red-top-left-white-border-black-else.bmp"};
     // std::filesystem::path path {"/home/adria/projects/Game-Engine/images/64x64px-many-colors.bmp"};
     // std::filesystem::path path {"/home/adria/projects/Game-Engine/images/512x512px-random-drawing.bmp"};
-    std::filesystem::path path {"/home/adria/projects/Game-Engine/images/popo.bmp"};
+    // std::filesystem::path path {"/home/adria/projects/Game-Engine/images/popo.bmp"};
     // std::filesystem::path path {"/home/adria/projects/Game-Engine/images/1x1pxF0FF0F.bmp"};
+    // std::filesystem::path path {"/home/adria/projects/Game-Engine/images/32x16px-white-border-black-else.bmp"};
+    std::filesystem::path path {"/home/adria/projects/Game-Engine/images/32x16px-white-border-white-arrow-top-left-green-line-right-black-else.bmp"};
     Window window {pixels, width, height};
     auto maybe_bytes {getFileBytes(path)};
     if (maybe_bytes.has_value()) {
@@ -62,7 +64,16 @@ int main() {
         util::flipPixelsVertically<std::uint32_t, std::size_t>(pixel_grid);
         image.copyPixelsIntoBuffer(pixel_grid);
     } else {
-        std::cout << "did not open\n";
+        auto error {maybe_bytes.error()};
+        if (error == FileParseError::path_does_not_exist) {
+            std::cout << "Path does not exist\n";
+        }
+        if (error == FileParseError::cannot_open_file) {
+            std::cout << "Cannot open file\n";
+        }
+        if (error == FileParseError::unable_to_read_size) {
+            std::cout << "Unable to read size\n";
+        }
     }
 
     
