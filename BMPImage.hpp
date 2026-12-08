@@ -12,7 +12,7 @@
 #include "FileReader.hpp"
 #include "Pixel.hpp"
 
-#include "Utilities/PixelGridModifiers.hpp"
+#include "utilities/PixelGridModifiers.hpp"
 
 class BMPImage {
 public:
@@ -69,10 +69,17 @@ public:
 
     BMPImage() = default;
 
-    BMPImage(const std::filesystem::path& file_path) :
+    explicit BMPImage(const std::filesystem::path& file_path) :
         BMPImage(getFileBytes(file_path).value()) // throws if unable to parse
     {}
 
+    explicit BMPImage(const std::vector<std::byte>& bmp_bytes) :
+        file_header_ {parseFileHeader(bmp_bytes).value()},
+        info_header_ {parseInfoHeader(bmp_bytes).value()},
+        pixels_ {readPixels(bmp_bytes, info_header_.pixels_width, info_header_.pixels_height)}
+    {
+        util::flipPixelsVertically<RGBPixel, std::size_t>(getPixels());
+    }
     
 
     [[nodiscard]] std::int32_t pixelsWidth() const {
@@ -83,6 +90,14 @@ public:
         return info_header_.pixels_height;
     }
 
+    [[nodiscard]] std::int32_t pixelsRowCount() const {
+        return pixelsHeight();
+    }
+
+    [[nodiscard]] std::int32_t pixelsColCount() const {
+        return pixelsWidth();
+    }
+
     [[nodiscard]] std::vector<RGBPixel> getPixelVector() const {
         return pixels_;
     }
@@ -90,24 +105,16 @@ public:
     [[nodiscard]] std::mdspan<const RGBPixel, std::dextents<std::size_t, 2>> getPixels() const {
         std::cout << pixelsWidth() << " " << pixelsHeight() << " " << pixels_.size() << "\n";
         assert(static_cast<std::size_t>(pixelsWidth()) * static_cast<std::size_t>(pixelsHeight()) == pixels_.size());
-        return std::mdspan<const RGBPixel, std::dextents<std::size_t, 2>> {pixels_.data(), pixelsWidth(), pixelsHeight()};
+        return std::mdspan<const RGBPixel, std::dextents<std::size_t, 2>> {pixels_.data(), pixelsRowCount(), pixelsColCount()};
     }
 
     [[nodiscard]] std::mdspan</*non-const*/ RGBPixel, std::dextents<std::size_t, 2>> getPixels() {
-        return std::mdspan<RGBPixel, std::dextents<std::size_t, 2>> {pixels_.data(), pixelsWidth(), pixelsHeight()};
+        return std::mdspan<RGBPixel, std::dextents<std::size_t, 2>> {pixels_.data(), pixelsRowCount(), pixelsColCount()};
         // return std::mdspan<RGBPixel, std::dextents<std::size_t, 2>> {
         //     const_cast<RGBPixel*>(std::as_const(this)->getPixels().data()), 
         //     pixelsWidth(), 
         //     pixelsHeight()
         // };
-    }
-
-    BMPImage(const std::vector<std::byte>& bmp_bytes) :
-        file_header_ {parseFileHeader(bmp_bytes).value()},
-        info_header_ {parseInfoHeader(bmp_bytes).value()},
-        pixels_ {readPixels(bmp_bytes, info_header_.pixels_width, info_header_.pixels_height)}
-    {
-        util::flipPixelsVertically<RGBPixel, std::size_t>(getPixels());
     }
 
     void copyPixelsIntoBuffer(std::mdspan</*non-const*/ std::uint32_t, std::dextents<std::size_t, 2>> out_pixel_buffer) const {
@@ -118,7 +125,7 @@ public:
                 std::uint32_t green {pixels[i, j].green};
                 std::uint32_t blue {pixels[i, j].blue};
                 std::uint32_t pixel {(red << 16) | (green << 8) | blue};
-                out_pixel_buffer[j, i] = pixel;
+                out_pixel_buffer[i, j] = pixel;
             }
         }
     }

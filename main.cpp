@@ -30,13 +30,13 @@ void computePixels(std::vector<std::uint32_t>& out_pixels, int x_offset, int y_o
 }
 
 int main() {
-    // std::filesystem::path path {"/home/adria/projects/Game-Engine/images/4x4px-red-top-left-white-border-black-else.bmp"};
-    // std::filesystem::path path {"/home/adria/projects/Game-Engine/images/64x64px-many-colors.bmp"};
-    // std::filesystem::path path {"/home/adria/projects/Game-Engine/images/512x512px-random-drawing.bmp"};
-    // std::filesystem::path path {"/home/adria/projects/Game-Engine/images/popo.bmp"};
-    // std::filesystem::path path {"/home/adria/projects/Game-Engine/images/1x1pxF0FF0F.bmp"};
-    // std::filesystem::path path {"/home/adria/projects/Game-Engine/images/32x16px-white-border-black-else.bmp"};
-    std::filesystem::path path {"/home/adria/projects/Game-Engine/images/32x16px-white-border-white-arrow-top-left-green-line-right-black-else.bmp"};
+    // std::filesystem::path path {"/home/adria/projects/Game-Engine/images/bmp/4x4px-red-top-left-white-border-black-else.bmp"};
+    // std::filesystem::path path {"/home/adria/projects/Game-Engine/images/bmp/64x64px-many-colors.bmp"};
+    // std::filesystem::path path {"/home/adria/projects/Game-Engine/images/bmp/512x512px-random-drawing.bmp"};
+    // std::filesystem::path path {"/home/adria/projects/Game-Engine/images/bmp/popo.bmp"};
+    // std::filesystem::path path {"/home/adria/projects/Game-Engine/images/bmp/1x1pxF0FF0F.bmp"};
+    // std::filesystem::path path {"/home/adria/projects/Game-Engine/images/bmp/32x16px-white-border-black-else.bmp"};
+    std::filesystem::path path {"/home/adria/projects/Game-Engine/images/bmp/32x16px-white-border-white-arrow-top-left-green-line-right-black-else.bmp"};
     Window window {pixels, width, height};
     auto maybe_bytes {getFileBytes(path)};
     if (maybe_bytes.has_value()) {
@@ -60,8 +60,9 @@ int main() {
         // }
         // std::cout << "___________________________________\n";
         std::cout << image;
-        std::mdspan<std::uint32_t, std::dextents<std::size_t, 2>> pixel_grid (pixels.data(), height, width);
-        util::flipPixelsVertically<std::uint32_t, std::size_t>(pixel_grid);
+        const int row_count {height};
+        const int col_count {width};
+        std::mdspan<std::uint32_t, std::dextents<std::size_t, 2>> pixel_grid (pixels.data(), row_count, col_count);
         image.copyPixelsIntoBuffer(pixel_grid);
     } else {
         auto error {maybe_bytes.error()};
