@@ -9,10 +9,11 @@
 #include <type_traits>
 #include <mdspan>
 
-#include "FileReader.hpp"
 #include "Pixel.hpp"
-
+#include "utilities/FileReader.hpp"
 #include "utilities/PixelGridModifiers.hpp"
+#include "utilities/ByteStreamReader.hpp"
+
 
 class BMPImage {
 public:
@@ -73,7 +74,7 @@ public:
         BMPImage(getFileBytes(file_path).value()) // throws if unable to parse
     {}
 
-    explicit BMPImage(const std::vector<std::byte>& bmp_bytes) :
+    explicit BMPImage(std::span<const std::byte> bmp_bytes) :
         file_header_ {parseFileHeader(bmp_bytes).value()},
         info_header_ {parseInfoHeader(bmp_bytes).value()},
         pixels_ {readPixels(bmp_bytes, info_header_.pixels_width, info_header_.pixels_height)}
@@ -146,22 +147,6 @@ private:
     FileHeader file_header_ {};
     InfoHeader info_header_ {};
     std::vector<RGBPixel> pixels_ {};
-
-    template<std::unsigned_integral T>
-        requires (!std::is_same_v<T, bool>)
-    [[nodiscard]] static T readValue(std::span<const std::byte> bmp_bytes, std::size_t byte_offset) {
-        T value {};
-        assert(sizeof(value) + byte_offset <= bmp_bytes.size());
-        std::memcpy(&value, bmp_bytes.data() + byte_offset, sizeof(value));
-
-        if constexpr (std::endian::native == std::endian::big) {
-            value = std::byteswap(value);
-        } else {
-            static_assert(std::endian::native == std::endian::little); // mixed endianness is not supported
-        }
-
-        return value;
-    }
 
     enum class FileHeaderParseErrorType {
         not_enough_bytes,

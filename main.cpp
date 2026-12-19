@@ -4,9 +4,7 @@
 #include <iostream>
 
 #include "Window.hpp"
-#include "FileReader.hpp"
 #include "BMPImage.hpp"
-#include "Pixel.hpp"
 
 static constexpr inline int width  = 1500;
 static constexpr inline int height = 1500;
